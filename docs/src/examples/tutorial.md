@@ -16,10 +16,10 @@ begin
 end;
 nothing # hide
 ```
-First we can simulate some observations. To do this, we define a stochastic delay differential equation problem using the [StochasticDelayDiffEq.jl](https://github.com/SciML/StochasticDelayDiffEq.jl) package.
+First we can simulate some observations. To do this, we define a stochastic delay differential equation problem using [DelayDiffEq.jl](https://github.com/SciML/DelayDiffEq.jl) together with [StochasticDiffEq.jl](https://github.com/SciML/StochasticDiffEq.jl).
 
 ```@example tutorial
-using DelayedKalmanFilter, StochasticDelayDiffEq, Statistics
+using DelayedKalmanFilter, DelayDiffEq, StochasticDiffEq, Statistics
 
 hillr(X, v, K, n) = v*(K^n) / (X^n + K^n)
 
