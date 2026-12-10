@@ -2,49 +2,69 @@
 CurrentModule = DelayedKalmanFilter
 ```
 
-# DelayedKalmanFilter.jl: Approximate likelihood for delayed SDE's
+# DelayedKalmanFilter.jl: Approximate likelihood for delayed SDEs
 
-This package calculates an approximate likelihood function for the delayed stochastic differential equations
+This package computes a fast, differentiable approximate likelihood for stochastic delay differential
+equations observed with noise,
+
+```math
+\text{d}x(t) = f\big(x(t), x(t-\tau), \theta\big)\,\text{d}t + \text{d}W(t),
+\qquad \operatorname{Cov}[\text{d}W(t)] = Q\big(x(t), x(t-\tau), \theta\big)\,\text{d}t,
+```
+
+with time-series data ``y_1, \dots, y_N`` observed through
+
+```math
+y_i = h^\top x(t_i) + \epsilon_i, \qquad \epsilon_i \sim \mathcal{N}(0, \sigma^2).
+```
+
+The likelihood ``\mathcal{L}(\theta \mid y)`` is approximated with a delay-adjusted extended Kalman
+filter[^Calderazzo2019][^Burton2021]. It can be used for maximum likelihood estimation,
+
+```math
+\hat{\theta} = \underset{\theta}{\arg\max}\,\mathcal{L}(\theta \mid y),
+```
+
+or, since it is differentiable with automatic differentiation, for Bayesian inference with
+gradient-based samplers such as NUTS in [Turing.jl](https://turinglang.org). See
+[Parameter Estimation](@ref) for an end-to-end example.
+
+## Models
+
+A model is a [`DelayedSDEModel`](@ref): you provide the drift ``f``, the noise covariance ``Q``, the
+delay, the initial distribution and the observation vector ``h``, as functions of the parameters
+``\theta``. The package includes the model of Hes5 auto-repression from Burton et al. (2021),
+[`hes5_model`](@ref), in which mRNA ``m`` and protein ``p`` follow the chemical Langevin equations
 
 ```math
 \begin{aligned}
-\frac{\text{d}m}{\text{d}t} &= \alpha_mf(p(t-\tau)) - \mu_mm + \sqrt{\alpha_mf(p(t-\tau)) + \mu_mm} \xi_m,\\[0.6em]
-\frac{\text{d}p}{\text{d}t} &= \alpha_pm - \mu_pp + \sqrt{\alpha_pm + \mu_pp} \xi_p,
+\text{d}m &= \big(\alpha_m f(p(t-\tau)) - \mu_m m\big)\,\text{d}t + \sqrt{\alpha_m f(p(t-\tau)) + \mu_m m}\;\text{d}W_m,\\[0.6em]
+\text{d}p &= \big(\alpha_p m - \mu_p p\big)\,\text{d}t + \sqrt{\alpha_p m + \mu_p p}\;\text{d}W_p,
 \end{aligned}
 ```
 
-with time-series data ``y_t`` defined under the observation process
+with the repressive Hill function
 
 ```math
-y_t = F x_t + \epsilon_t,
+f(p) = \frac{1}{1 + (p/P_0)^h},
 ```
 
-where ``x_t = [m(t), p(t)]^T``, ``F`` is a ``1 \times 2`` matrix, ``\epsilon_t \sim\mathcal{N}(0,\Sigma_\epsilon)`` and ``\Sigma_\epsilon \in \mathbb{R}``.
+and only protein is observed.
 
-The function ``f`` is a repressive Hill function,
+## Quick start
 
-```math
-f(p(t-\tau)) = \frac{1}{1 + [p(t-\tau)/P_0]^h},
+```julia
+using DelayedKalmanFilter
+
+model = hes5_model()
+θ = (P₀ = 3407.99, h = 5.17, μₘ = log(2) / 30, μₚ = log(2) / 90, αₘ = 15.86, αₚ = 1.27, τ = 30.0)
+
+# data is an N × 2 matrix of observation times and protein levels
+loglikelihood(model, θ, data, measurement_variance)
 ```
 
-and ``\xi_m`` and ``\xi_p`` are temporally uncorrelated, statistically independent Gaussian white noises.
-
-Using a delay adjusted extended Kalman filter, we seek to define an approximate likelihood function
-
-```math
-\mathcal{L}(\boldsymbol{\theta}\mid\mathbf{y}),
-```
-
-where ``\boldsymbol{\theta}`` defines the parameters of the system.[^Calderazzo2019][^Burton2021].
-
-With this function we can utilise either maximum likelihood estimation to obtain a point estimate
-
-```math
-\hat{\boldsymbol{\theta}} = \underset{\boldsymbol{\theta}}{\arg\max}\mathcal{L}(\boldsymbol{\theta}\mid\mathbf{y}),
-```
-
-or Markov chain Monte Carlo (MCMC) methods to estimate a posterior distribution for the parameters of our model. See [Parameter Estimation](@ref) for details.
+See the [Tutorial](@ref) for more.
 
 [^Calderazzo2019]: Silvia Calderazzo, Marco Brancaccio, and Bärbel Finkenstädt (2018). Filtering and inference for stochastic oscillators with distributed delays. Bioinformatics, Volume 35, Issue 8, 15 April 2019. [https://doi.org/10.1093/bioinformatics/bty782](https://doi.org/10.1093/bioinformatics/bty782).
 
-[^Burton2021]: Joshua Burton, Cerys S. Manning Magnus Rattray, Nancy Papalopulu, and Jochen Kursawe (2021). Inferring kinetic parameters of oscillatory gene regulation from single cell time-series data. J. R. Soc. Interface, Volume 18, Issue 182, 29 September 2021. [http://doi.org/10.1098/rsif.2021.0393](http://doi.org/10.1098/rsif.2021.0393).
+[^Burton2021]: Joshua Burton, Cerys S. Manning, Magnus Rattray, Nancy Papalopulu, and Jochen Kursawe (2021). Inferring kinetic parameters of oscillatory gene regulation from single cell time-series data. J. R. Soc. Interface, Volume 18, Issue 182, 29 September 2021. [http://doi.org/10.1098/rsif.2021.0393](http://doi.org/10.1098/rsif.2021.0393).

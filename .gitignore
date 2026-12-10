@@ -5,5 +5,5 @@
 /test/output/
 /Manifest.toml
 /docs/Manifest.toml
-/.vscode
+.vscode/
 .JuliaFormatter.toml
