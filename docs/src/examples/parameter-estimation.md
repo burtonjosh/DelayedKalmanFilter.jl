@@ -15,7 +15,7 @@ begin
     TolVibrantMagenta = RGBA{Float64}(colorant"#EE3377")
 end;
 
-using DelayedKalmanFilter, StochasticDelayDiffEq, Statistics
+using DelayedKalmanFilter, DelayDiffEq, StochasticDiffEq, Statistics
 
 hillr(X, v, K, n) = v*(K^n) / (X^n + K^n)
 

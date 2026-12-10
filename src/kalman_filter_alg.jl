@@ -100,8 +100,8 @@ julia> system_state, distributions = kalman_filter(
 
 julia> distributions[1, :]
 2-element Vector{Float64}:
-    98.83526916576103
- 10883.526916576104
+    98.83526915275455
+ 10883.526915275455
 ```
 """
 function kalman_filter(

@@ -2,12 +2,11 @@ module DelayedKalmanFilter
 
 using DataStructures
 using DelimitedFiles
-using DelayDiffEq, OrdinaryDiffEq, SteadyStateDiffEq
+using DelayDiffEq, OrdinaryDiffEqLowOrderRK, OrdinaryDiffEqTsit5, SteadyStateDiffEq
 using Distributions
 using ForwardDiff
 using Interpolations
 using LinearAlgebra
-using NonlinearSolve
 
 include("kalman_filter_alg.jl")
 include("log_likelihood.jl")
