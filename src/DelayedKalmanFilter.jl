@@ -1,20 +1,17 @@
 module DelayedKalmanFilter
 
-using DataStructures
-using DelimitedFiles
-using DelayDiffEq, OrdinaryDiffEqLowOrderRK, OrdinaryDiffEqTsit5, SteadyStateDiffEq
-using Distributions
-using ForwardDiff
-using Interpolations
+using ForwardDiff: ForwardDiff
 using LinearAlgebra
+using StaticArrays
+using StatsAPI: StatsAPI, loglikelihood
 
-include("kalman_filter_alg.jl")
-include("log_likelihood.jl")
-include("hes5_ode_steady_state.jl")
-include("check_kalman_filter.jl")
+include("model.jl")
+include("filter.jl")
+include("models/hes5.jl")
 
-export kalman_filter, check_filter
-export get_mean_at_time, get_variance_at_time
-export calculate_log_likelihood_at_parameter_point
+export DelayedSDEModel, KalmanFilterResult
+export AbstractDiscretisation, MomentEuler, EulerMaruyama
+export kalman_filter, loglikelihood
+export hes5_model, hes5_steady_state
 
 end

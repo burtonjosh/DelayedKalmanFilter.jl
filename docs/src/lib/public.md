@@ -10,9 +10,26 @@ See the [Internals](@ref) section for documentation of internal functions.
 Pages = ["public.md"]
 ```
 
-## Public Interface
+## Models
 
 ```@docs
-calculate_log_likelihood_at_parameter_point
+DelayedSDEModel
+hes5_model
+hes5_steady_state
+```
+
+## Filtering and likelihood
+
+```@docs
 kalman_filter
+loglikelihood(::DelayedSDEModel, ::Any, ::Any, ::Any, ::Any)
+KalmanFilterResult
+```
+
+## Discretisation
+
+```@docs
+AbstractDiscretisation
+EulerMaruyama
+MomentEuler
 ```

@@ -1,6 +1,6 @@
 # Tutorial
 
-The package exports two functions, [`kalman_filter`](@ref) and [`calculate_log_likelihood_at_parameter_point`](@ref).
+This tutorial simulates protein expression data from the Hes5 model, runs the delay-adjusted Kalman filter on it with [`kalman_filter`](@ref), and computes the log-likelihood with [`loglikelihood`](@ref). The last section shows how to define your own model.
 
 Let's load some colours from [Paul Tol](https://personal.sron.nl/~pault/) and the [`Plots`](https://docs.juliaplots.org/stable/) package for plotting.
 
@@ -88,12 +88,22 @@ scatter!(
 plot!(xlabel = "Time (minutes)", ylabel = "Protein molecule number")
 ```
 
-Now we can call [`kalman_filter`](@ref) to get a `SystemState` object, which we can use to obtain the state space mean and variance for each observation time point:
+## Filtering
+
+The Hes5 model is built in as [`hes5_model`](@ref). Parameters are passed as a `NamedTuple` with the fields described in its documentation; here we use the values that generated the data.
 
 ```@example tutorial
-system_state, distributions = kalman_filter(protein_observations, p, measurement_std^2);
-means = [get_mean_at_time(i, system_state)[2] for i in times];
-stds = [sqrt(get_variance_at_time(i, system_state)[2, 2] + measurement_std^2) for i in times];
+model = hes5_model()
+θ = (P₀ = p[1], h = p[2], μₘ = p[3], μₚ = p[4], αₘ = p[5], αₚ = p[6], τ = p[7])
+result = kalman_filter(model, θ, protein_observations, measurement_std^2)
+nothing # hide
+```
+
+The result contains, for each observation time, the filtered mean and covariance of the state given the observations up to that time. The state is `(mRNA, protein)`, so we plot the second component. The bands show one and two standard deviations of the filtered protein level combined with the measurement noise, i.e. the spread expected for an observation:
+
+```@example tutorial
+means = [x[2] for x in result.state_mean]
+stds = [sqrt(P[2, 2] + measurement_std^2) for P in result.state_covariance]
 
 plot(
   times,
@@ -103,7 +113,7 @@ plot(
   color = TolVibrantBlue
 )
 
-scatter!(times, protein_observations[:, 2], label = "Observations")
+scatter!(times, protein_observations[:, 2], label = "Observations", color = TolVibrantOrange)
 
 plot!(
   times,
@@ -128,15 +138,60 @@ plot!(
 plot!(xlabel = "Time (minutes)", ylabel = "Protein molecule number")
 ```
 
-We can also use the convenience function [`calculate_log_likelihood_at_parameter_point`](@ref) to get a log-likelihood value for this specific (ground truth) parameter set.
+## Likelihood
+
+[`loglikelihood`](@ref) computes only the log-likelihood, which is what parameter inference needs. It is the same as `result.loglikelihood`, but faster because nothing is stored:
 
 ```@example tutorial
-calculate_log_likelihood_at_parameter_point(protein_observations, p, measurement_std^2)
+loglikelihood(model, θ, protein_observations, measurement_std^2)
 ```
 
-Using a different parameter set should give us a smaller value for the log-likelihood.
+A different parameter set should give a smaller log-likelihood:
 
 ```@example tutorial
-p_wrong = [2407.57, 3.4, log(2)/30, log(2)/90, 5.6, 21.7, 12.];
-calculate_log_likelihood_at_parameter_point(protein_observations, p_wrong, measurement_std^2)
+θ_wrong = (P₀ = 2407.57, h = 3.4, μₘ = log(2)/30, μₚ = log(2)/90, αₘ = 5.6, αₚ = 21.7, τ = 12.0)
+loglikelihood(model, θ_wrong, protein_observations, measurement_std^2)
 ```
+
+The filter takes Euler steps of length `dt = 1.0` by default, so the times between observations must be multiples of `dt`. A smaller `dt` is more accurate and a larger one is faster:
+
+```@example tutorial
+[loglikelihood(model, θ, protein_observations, measurement_std^2; dt) for dt in (0.5, 1.0, 2.0, 5.0)]
+```
+
+The `method` keyword chooses how each step is discretised; see [`EulerMaruyama`](@ref) (the default) and [`MomentEuler`](@ref).
+
+## Defining your own model
+
+A model is a [`DelayedSDEModel`](@ref), built from functions of the current state `x`, the delayed state `xτ = x(t - τ)` and the parameters `θ`. States are `SVector`s from [StaticArrays.jl](https://github.com/JuliaArrays/StaticArrays.jl), which keeps the filter fast. As an example, this is the Hes5 model written out by hand:
+
+```@example tutorial
+using StaticArrays
+
+repression(p, θ) = 1 / (1 + (max(p, 0) / θ.P₀)^θ.h)
+
+my_model = DelayedSDEModel(;
+  # the deterministic dynamics f(x, xτ, θ)
+  drift = (x, xτ, θ) -> SVector(
+    θ.αₘ * repression(xτ[2], θ) - θ.μₘ * x[1],
+    θ.αₚ * x[1] - θ.μₚ * x[2],
+  ),
+  # the noise covariance Q(x, xτ, θ), here from the chemical Langevin equation
+  noise_covariance = (x, xτ, θ) -> SMatrix{2, 2}(
+    θ.αₘ * repression(xτ[2], θ) + θ.μₘ * x[1], 0.0,
+    0.0, θ.αₚ * x[1] + θ.μₚ * x[2],
+  ),
+  delay = θ -> θ.τ,
+  # mean and covariance of the state before the first observation
+  initial = θ -> begin
+    x = hes5_steady_state(θ)
+    (x, SMatrix{2, 2}(20 * x[1], 0.0, 0.0, 100 * x[2]))
+  end,
+  # only protein is observed
+  observation = SVector(0.0, 1.0),
+)
+
+loglikelihood(my_model, θ, protein_observations, measurement_std^2)
+```
+
+which matches the built-in model. The Jacobians of the drift are computed automatically with [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl), so the functions should be written generically (avoid hard-coding `Float64`), which also makes the log-likelihood differentiable with respect to `θ`.
